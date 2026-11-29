@@ -7,7 +7,10 @@ dist
 .turbo
 coverage
 packages/db/src/generated
-.pgdata
+# Local PostgreSQL data folders (pnpm db:local), including moved-aside copies
+.pgdata*
 playwright-report
 test-results
 .uploads
+# Staging folder of the "pont pointeuse" (integrated in apps/web)
+yghr-pont-pointeuse/

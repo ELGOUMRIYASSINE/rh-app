@@ -1,9 +1,12 @@
 **/node_modules
 **/.next
-.pgdata
+.pgdata*
 .uploads
 **/.uploads
 .env
 *.log
 playwright-report
 test-results
+yghr-pont-pointeuse
+**/test-results
+.git

@@ -11,6 +11,7 @@ import { emit } from "@/server/realtime";
 export const POST = route({ feature: "devices", rhOnly: true, body: z.object({ full: z.boolean().optional() }) }, async ({ s, params, body, log }) => {
   const d = await prisma.device.findFirst({ where: { id: params.id, organizationId: s.org.id } });
   if (!d) fail(404, "Pointeuse introuvable.");
+  if (d!.mode === "BRIDGE") fail(400, "Cette pointeuse est lue par le pont installé à la clinique : ses pointages arrivent automatiquement chaque minute.");
   if (d!.mode === "ADMS") {
     await queueDeviceCommand(prisma, d!.id, "users");
     await queueDeviceCommand(prisma, d!.id, body.full ? "history" : "check");

@@ -2,7 +2,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, ChevronDown, Clock, LogIn, LogOut, Eraser, Cloud, Copy, CreditCard, Download, DownloadCloud, Fingerprint, History, Info, KeyRound, Link2, MoreHorizontal, Pencil, Plug, Power, RefreshCw, ScanFace, Search, Server, ShieldCheck, Sparkles, Trash2, UserPlus, Users, Wifi, WifiOff, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, Clock, Laptop, LogIn, LogOut, Eraser, Cloud, Copy, CreditCard, Download, DownloadCloud, Fingerprint, History, Info, KeyRound, Link2, MoreHorizontal, Pencil, Plug, Power, RefreshCw, ScanFace, Search, Server, ShieldCheck, Sparkles, Trash2, UserPlus, Users, Wifi, WifiOff, X } from "lucide-react";
 import { Avatar, Button, Card, CardHeader, Checkbox, cn, EmptyState, Field, Input, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Modal, PageHeader, Segmented, Select, Skeleton, StatusPill, TabPanel, Tabs, td, th, Toggle } from "@yghr/ui";
 import { toast } from "sonner";
 import { api, download } from "@/lib/api";
@@ -11,7 +11,7 @@ import { confirmDialog } from "@/components/confirm";
 import { useRealtimeEvent } from "@/components/shell/realtime";
 
 interface Device {
-  id: string; name: string; mode: "LAN" | "ADMS"; ip: string | null; port: number; serialNumber: string | null; model: string | null; firmware: string | null; platform: string | null; macAddress: string | null; reportedIp: string | null;
+  id: string; name: string; mode: "LAN" | "ADMS" | "BRIDGE"; ip: string | null; port: number; serialNumber: string | null; model: string | null; firmware: string | null; platform: string | null; macAddress: string | null; reportedIp: string | null;
   userCount: number | null; fingerprintCount: number | null; faceCount: number | null; logCount: number | null; userCapacity: number | null; fingerprintCapacity: number | null; logCapacity: number | null;
   clockDriftSeconds: number | null; usersSyncedAt: string | null; lastError: string | null;
   status: "ONLINE" | "OFFLINE" | "UNKNOWN"; lastSeenAt: string | null; lastSyncAt: string | null; _count: { punches: number; users: number };
@@ -136,6 +136,36 @@ function DevicesTab({ data, loading, useServerTime, dedupMinutes, onChange, tz }
   const [sn, setSn] = useState("");
   const [snName, setSnName] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [bridge, setBridge] = useState({ name: "", serialNumber: "", ip: "", port: 4370 });
+  const [savingBridge, setSavingBridge] = useState(false);
+  const bridgeValid = /^[A-Za-z0-9_-]{4,40}$/.test(bridge.serialNumber.trim()) && /^(\d{1,3}\.){3}\d{1,3}$/.test(bridge.ip.trim());
+
+  async function addBridge() {
+    setSavingBridge(true);
+    try {
+      const r = await api<{ item: { id: string } }>("/api/devices", { body: { mode: "BRIDGE", name: bridge.name.trim() || undefined, serialNumber: bridge.serialNumber.trim(), ip: bridge.ip.trim(), port: bridge.port || 4370 } });
+      toast.success("Pointeuse enregistrée.", { description: "Téléchargez maintenant son pont et installez-le sur un PC de la clinique." });
+      setBridge({ name: "", serialNumber: "", ip: "", port: 4370 });
+      onChange();
+      void downloadBridge(r.item.id);
+    } catch {}
+    setSavingBridge(false);
+  }
+  async function downloadBridge(id: string) {
+    setBusy(id + "bridge");
+    try { await download(`/api/devices/${id}/bridge`, "pont-pointeuse.zip"); } catch {}
+    setBusy(null);
+  }
+  async function regenerateKey(d: Device) {
+    if (!(await confirmDialog({ title: `Régénérer la clé de « ${d.name} » ?`, message: "Le pont actuellement installé cessera aussitôt d'envoyer les pointages (utile si le dossier a été perdu, copié ou volé). Vous devrez ensuite télécharger le nouveau pont et le réinstaller sur le PC de la clinique (desinstaller.bat de l'ancien dossier, puis installer.bat du nouveau).", danger: true, confirmLabel: "Régénérer la clé" }))) return;
+    setBusy(d.id + "key");
+    try {
+      await api(`/api/devices/${d.id}/bridge`, { body: {} });
+      toast.success("Nouvelle clé créée. L'ancien pont est désactivé.", { description: "Téléchargez et réinstallez le pont sur le PC de la clinique." });
+      onChange();
+    } catch {}
+    setBusy(null);
+  }
 
   async function test() {
     setTesting(true);
@@ -261,6 +291,20 @@ function DevicesTab({ data, loading, useServerTime, dedupMinutes, onChange, tz }
         </div>
       </Card>
 
+      <Card>
+        <CardHeader icon={<Laptop />} title="Pointeuse via un PC de la clinique (pont)" subtitle="Pour les pointeuses qui ne savent pas envoyer leurs pointages sur internet (ex. ZKTeco K14). Un PC de la clinique lit la pointeuse et transmet les pointages à YGHR." />
+        <div className="grid gap-3 px-5 pb-5 md:grid-cols-[1.2fr_1fr_1fr_110px]">
+          <Field label="Nom" htmlFor="bn"><Input id="bn" value={bridge.name} onChange={(e) => setBridge({ ...bridge, name: e.target.value })} placeholder="ex. Pointeuse entrée" /></Field>
+          <Field label="Numéro de série" required htmlFor="bsn"><Input id="bsn" value={bridge.serialNumber} onChange={(e) => setBridge({ ...bridge, serialNumber: e.target.value })} placeholder="ex. A2MC000000000" className="font-mono" /></Field>
+          <Field label="Adresse IP locale" required htmlFor="bip"><Input id="bip" value={bridge.ip} onChange={(e) => setBridge({ ...bridge, ip: e.target.value })} placeholder="192.168.1.10" className="font-mono" /></Field>
+          <Field label="Port" htmlFor="bpo"><Input id="bpo" type="number" value={bridge.port} onChange={(e) => setBridge({ ...bridge, port: Number(e.target.value) })} className="font-mono" /></Field>
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border px-5 py-3">
+          <p className="mr-auto text-xs text-muted">Aucun test de connexion : le serveur YGHR n&apos;est pas sur le réseau de la clinique. Le numéro de série se lit sur la pointeuse (Menu → Infos système).</p>
+          <Button onClick={addBridge} loading={savingBridge} disabled={!bridgeValid}>Enregistrer et télécharger le pont</Button>
+        </div>
+      </Card>
+
       <div>
         <h3 className="mb-3 font-display text-base font-semibold">Pointeuses enregistrées</h3>
         {loading ? <Skeleton className="h-32" /> : !data?.items.length ? (
@@ -275,14 +319,16 @@ function DevicesTab({ data, loading, useServerTime, dedupMinutes, onChange, tz }
                     <div className="truncate font-semibold">{d.name}</div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                       <StatusPill tone={d.status === "ONLINE" ? "success" : d.status === "OFFLINE" ? "danger" : "neutral"} dot>{d.status === "ONLINE" ? "En ligne" : d.status === "OFFLINE" ? "Hors ligne" : "En attente"}</StatusPill>
-                      <StatusPill>{d.mode === "LAN" ? <><Server className="size-3" /> LAN</> : <><Cloud className="size-3" /> ADMS</>}</StatusPill>
+                      <StatusPill>{d.mode === "LAN" ? <><Server className="size-3" /> LAN</> : d.mode === "BRIDGE" ? <><Laptop className="size-3" /> Pont</> : <><Cloud className="size-3" /> ADMS</>}</StatusPill>
                     </div>
                   </div>
                   <Menu>
                     <MenuTrigger asChild><Button size="icon-sm" variant="ghost" aria-label="Actions"><MoreHorizontal /></Button></MenuTrigger>
                     <MenuContent>
-                      <MenuItem icon={<RefreshCw />} onSelect={() => action(d, "sync")}>Synchroniser (utilisateurs + pointages)</MenuItem>
-                      <MenuItem icon={<DownloadCloud />} onSelect={() => action(d, "full")}>Récupérer tout l'historique</MenuItem>
+                      {d.mode !== "BRIDGE" && <MenuItem icon={<RefreshCw />} onSelect={() => action(d, "sync")}>Synchroniser (utilisateurs + pointages)</MenuItem>}
+                      {d.mode !== "BRIDGE" && <MenuItem icon={<DownloadCloud />} onSelect={() => action(d, "full")}>Récupérer tout l'historique</MenuItem>}
+                      {d.mode === "BRIDGE" && <MenuItem icon={<Download />} onSelect={() => downloadBridge(d.id)}>Télécharger le pont</MenuItem>}
+                      {d.mode === "BRIDGE" && <MenuItem icon={<KeyRound />} onSelect={() => regenerateKey(d)}>Régénérer la clé</MenuItem>}
                       {d.mode === "ADMS" && <MenuItem icon={<Users />} onSelect={() => action(d, "users")}>Récupérer les utilisateurs</MenuItem>}
                       {d.mode === "ADMS" && <MenuItem icon={<Info />} onSelect={() => action(d, "info")}>Lire les informations</MenuItem>}
                       {d.mode === "LAN" && <MenuItem icon={<Clock />} onSelect={() => action(d, "time")}>Régler l'heure</MenuItem>}
@@ -296,7 +342,7 @@ function DevicesTab({ data, loading, useServerTime, dedupMinutes, onChange, tz }
                 <DeviceStats d={d} />
                 <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-[13px]">
                   <div><dt className="text-xs text-muted">N° de série</dt><dd className="truncate font-mono">{d.serialNumber ?? ""}</dd></div>
-                  <div><dt className="text-xs text-muted">Adresse</dt><dd className="truncate font-mono">{d.mode === "LAN" ? `${d.ip}:${d.port}` : (d.reportedIp ?? "")}</dd></div>
+                  <div><dt className="text-xs text-muted">Adresse</dt><dd className="truncate font-mono">{d.mode === "LAN" || d.mode === "BRIDGE" ? `${d.ip}:${d.port}` : (d.reportedIp ?? "")}</dd></div>
                   <div><dt className="text-xs text-muted">Modèle</dt><dd className="truncate">{d.model ?? ""}</dd></div>
                   <div><dt className="text-xs text-muted">Firmware</dt><dd className="truncate">{d.firmware ?? ""}</dd></div>
                   {d.macAddress && <div><dt className="text-xs text-muted">MAC</dt><dd className="truncate font-mono">{d.macAddress}</dd></div>}
@@ -311,7 +357,13 @@ function DevicesTab({ data, loading, useServerTime, dedupMinutes, onChange, tz }
                 {d.mode === "ADMS" && d.commands.some((c) => c.status === "PENDING" || c.status === "SENT") && (
                   <div className="mt-3 rounded-[10px] bg-info-100 px-3 py-2 text-xs text-info">En attente de la pointeuse : {d.commands.filter((c) => c.status === "PENDING" || c.status === "SENT").map((c) => c.label.toLowerCase()).join(", ")}.</div>
                 )}
-                <Button size="sm" variant="secondary" className="mt-4 w-full" onClick={() => action(d, "sync")} loading={busy === d.id + "sync"}><RefreshCw /> Synchroniser</Button>
+                {d.mode === "BRIDGE" ? (
+                  <div className="mt-4 space-y-2">
+                    <Button size="sm" className="w-full" onClick={() => downloadBridge(d.id)} loading={busy === d.id + "bridge"}><Download /> Télécharger le pont</Button>
+                    <p className="text-xs leading-snug text-muted">À installer sur un PC Windows du même réseau que la pointeuse, allumé en permanence. Un pont par pointeuse.</p>
+                    <button type="button" onClick={() => regenerateKey(d)} disabled={busy === d.id + "key"} className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-muted hover:text-danger disabled:opacity-50"><KeyRound className="size-3.5" /> Régénérer la clé</button>
+                  </div>
+                ) : <Button size="sm" variant="secondary" className="mt-4 w-full" onClick={() => action(d, "sync")} loading={busy === d.id + "sync"}><RefreshCw /> Synchroniser</Button>}
               </Card>
             ))}
           </div>

@@ -26,5 +26,7 @@ RUN DATABASE_URL=postgresql://build:build@localhost/build pnpm --filter @yghr/db
 FROM base AS runtime
 ENV NODE_ENV=production
 COPY --from=build /app /app
+# /api/devices/:id/bridge reads the "pont pointeuse" template with fs at runtime (cwd = apps/web).
+RUN test -f /app/apps/web/bridge-template/bridge.js && test -f /app/apps/web/bridge-template/installer.ps1
 EXPOSE 3000 3001
 CMD ["pnpm", "--filter", "@yghr/web", "start"]

@@ -75,6 +75,8 @@ enum RotationUnit {
 enum DeviceMode {
   LAN
   ADMS
+  /// Device read on the clinic LAN by a "pont pointeuse" PC that pushes to /iclock/* with a secret key.
+  BRIDGE
 }
 
 enum DeviceStatus {
@@ -669,6 +671,8 @@ model Device {
   port                Int             @default(4370)
   commPassword        String?
   serialNumber        String?         @unique
+  /// Secret key of the "pont pointeuse" package (mode BRIDGE). Null = plain ADMS/LAN device.
+  bridgeToken         String?         @unique
   model               String?
   firmware            String?
   userCount           Int?

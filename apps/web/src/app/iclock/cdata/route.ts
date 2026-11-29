@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { ingestAttlog, ingestUserData, prisma } from "@yghr/db";
-import { deviceBySn, deviceUserName, text } from "@/server/iclock";
+import { deviceBySn, deviceUserName, text, unauthorized } from "@/server/iclock";
+import { isBridgeRequestAllowed } from "@/server/bridge-token";
 import { emit } from "@/server/realtime";
 import { rateLimit } from "@/server/rate-limit";
 
@@ -12,6 +13,7 @@ export async function GET(req: NextRequest) {
   const sn = req.nextUrl.searchParams.get("SN");
   const device = await deviceBySn(sn);
   if (!device) return text("Unknown device", 401);
+  if (!isBridgeRequestAllowed(device, req)) return unauthorized();
   await prisma.device.update({ where: { id: device.id }, data: { status: "ONLINE", lastSeenAt: new Date() } });
   await emit(device.organizationId, "device:status", { id: device.id, status: "ONLINE" });
   return text([
@@ -29,10 +31,13 @@ export async function POST(req: NextRequest) {
   if (!rateLimit(`iclock:${sn}`, 240, 60_000).ok) return text("Too many requests", 429);
   const device = await deviceBySn(sn);
   if (!device) return text("Unknown device", 401);
+  if (!isBridgeRequestAllowed(device, req)) return unauthorized();
   const table = (req.nextUrl.searchParams.get("table") ?? "").toUpperCase();
   const body = (await req.text()).slice(0, 5_000_000);
   if (table === "ATTLOG") {
     const { lines, created } = await ingestAttlog(prisma, device.id, body);
+    // DECISION: for a bridge, receiving clock-ins also proves the device is alive (it never polls /getrequest).
+    if (device.mode === "BRIDGE") await prisma.device.update({ where: { id: device.id }, data: { lastSeenAt: new Date(), status: "ONLINE" } });
     for (const p of created) {
       await emit(device.organizationId, "punch:new", { id: p.id, employeeId: p.employeeId, name: p.employee ? `${p.employee.firstName} ${p.employee.lastName}` : await deviceUserName(device.id, p.deviceUserId), at: p.timestamp.toISOString(), device: device.name });
     }

@@ -26,7 +26,8 @@ export async function repairPunches(db: PrismaClient, organizationId: string) {
   const report = { restored: 0, batchRemoved: 0, repeatsRemoved: 0, devicesResynced: 0, devicesUnreachable: [] as string[] };
 
   // 1. ADMS: real time is in the raw line "PIN\tYYYY-MM-DD HH:MM:SS\t…"
-  const adms = await db.punch.findMany({ where: { organizationId, source: "DEVICE", deletedAt: null, device: { mode: "ADMS" } }, select: { id: true, timestamp: true, deviceId: true, deviceUserId: true, employeeId: true, rawPayload: true } });
+  // DECISION: bridge punches arrive as the same ATTLOG lines, so they are restored the same way.
+  const adms = await db.punch.findMany({ where: { organizationId, source: "DEVICE", deletedAt: null, device: { mode: { in: ["ADMS", "BRIDGE"] } } }, select: { id: true, timestamp: true, deviceId: true, deviceUserId: true, employeeId: true, rawPayload: true } });
   const seen = new Set<string>();
   for (const p of adms.sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime())) {
     const line = (p.rawPayload as { line?: string } | null)?.line;
