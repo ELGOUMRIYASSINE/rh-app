@@ -175,12 +175,42 @@
 }
 
 @media print {
+  @page { size: A4 landscape; margin: 10mm; }
   .no-print { display: none !important; }
   body { background: white; }
   body:has(#employee-activity-report) * { visibility: hidden; }
   body:has(#employee-activity-report) #employee-activity-report,
   body:has(#employee-activity-report) #employee-activity-report * { visibility: visible; }
-  body:has(#employee-activity-report) #employee-activity-report { position: absolute; inset: 0; width: 100%; }
+  body:has(#employee-activity-report) #employee-activity-report {
+    position: fixed; inset: 0; z-index: 9999; width: 100%; margin: 0; padding: 0;
+    color: #17211f; background: white; font-size: 9pt;
+  }
+  #employee-activity-report * { color: #17211f !important; background-color: transparent !important; border-color: #d7ddda !important; }
+  #employee-activity-report .activity-report-summary { break-inside: avoid; }
+  #employee-activity-report .shadow-soft { box-shadow: none !important; }
+  #employee-activity-report .activity-report-summary { padding: 0 0 7mm !important; border: 0 !important; }
+  #employee-activity-report .activity-report-summary h2 { font-size: 18pt; }
+  #employee-activity-report .activity-report-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; gap: 3mm !important; margin-top: 4mm !important; }
+  #employee-activity-report .activity-report-kpis > div { padding: 2.5mm !important; border-color: #d7ddda !important; background: #f7f8f6 !important; }
+  #employee-activity-report .activity-report-kpis > div > div:first-child { font-size: 7pt; }
+  #employee-activity-report .activity-report-kpis > div > div:last-child { font-size: 11pt; }
+  #employee-activity-report .activity-report-meta { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; margin-top: 4mm !important; padding: 3mm !important; border-color: #d7ddda !important; font-size: 8pt; }
+  #employee-activity-report .activity-report-table-wrap { overflow: visible !important; }
+  #employee-activity-report .activity-report-table { width: 100% !important; min-width: 0 !important; table-layout: fixed; border-collapse: collapse; font-size: 7.5pt; }
+  #employee-activity-report .activity-report-table .report-col-date { width: 15%; }
+  #employee-activity-report .activity-report-table .report-col-shift { width: 15%; }
+  #employee-activity-report .activity-report-table .report-col-time { width: 9%; }
+  #employee-activity-report .activity-report-table .report-col-status { width: 13%; }
+  #employee-activity-report .activity-report-table .report-col-work { width: 17%; }
+  #employee-activity-report .activity-report-table .report-col-night { width: 10%; }
+  #employee-activity-report .activity-report-table .report-col-late { width: 10%; }
+  #employee-activity-report .activity-report-table thead { display: table-header-group; }
+  #employee-activity-report .activity-report-table tr { break-inside: avoid; }
+  #employee-activity-report .activity-report-table th,
+  #employee-activity-report .activity-report-table td { padding: 2mm 1.5mm !important; border: 1px solid #d7ddda !important; color: #17211f !important; white-space: normal; overflow-wrap: anywhere; }
+  #employee-activity-report .activity-report-table th { background: #edf2ef !important; font-size: 7pt; }
+  #employee-activity-report .activity-report-table td > span { border: 0 !important; background: transparent !important; color: #17211f !important; padding: 0 !important; }
+  #employee-activity-report .rounded-\[16px\] { border-color: #d7ddda !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {

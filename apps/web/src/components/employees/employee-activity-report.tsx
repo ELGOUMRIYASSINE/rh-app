@@ -44,18 +44,18 @@ export function EmployeeActivityReport({ employeeId, today, tz }: { employeeId: 
       </Card>
       {!data ? <Card className="space-y-3 p-5">{[0, 1, 2, 3].map((n) => <Skeleton key={n} className="h-10" />)}</Card> : (
         <div className="space-y-4">
-          <Card className="p-5 sm:p-7">
+          <Card className="activity-report-summary p-5 sm:p-7">
             <div className="flex flex-wrap justify-between gap-4 border-b border-border pb-4">
               <div><h2 className="font-display text-xl font-bold">Rapport mensuel d’activité</h2><p className="mt-1 text-sm text-muted">{monthNameFr(Number(month.slice(5)))} {month.slice(0, 4)} · {data.employee.name}</p></div>
               <div className="text-right text-sm"><div className="font-semibold">{data.employee.position ?? "Salarié"}</div><div className="text-muted">{data.employee.service ?? ""}</div></div>
             </div>
             {data.summary && <>
-              <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="activity-report-kpis mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {[["Heures travaillées", hours(data.summary.worked)], ["Heures normales", hours(data.summary.normal)], ["Heures de nuit", hours(data.summary.night)], ["Heures supplémentaires", hours(data.summary.overtime)], ["Jours absents", String(data.summary.absentDays)], ["Heures d’absence", hours(data.summary.absentMinutes)]].map(([label, value]) => (
                   <div key={label} className="rounded-xl border border-border bg-surface-2/50 p-3"><div className="text-xs text-muted">{label}</div><div className="mt-1 font-display text-lg font-bold tabular">{value}</div></div>
                 ))}
               </div>
-              <div className="mt-5 grid gap-2 rounded-xl border border-border p-4 text-sm sm:grid-cols-2">
+              <div className="activity-report-meta mt-5 grid gap-2 rounded-xl border border-border p-4 text-sm sm:grid-cols-2">
                 <div><span className="text-muted">Contrat : </span>{data.summary.contractType ?? "—"}</div>
                 <div><span className="text-muted">Heures par semaine : </span>{data.summary.weeklyHours ?? "—"}</div>
                 {data.summary.hourlyRate !== null && <div><span className="text-muted">Taux horaire : </span>{num(data.summary.hourlyRate, 2)} DH</div>}
@@ -66,7 +66,8 @@ export function EmployeeActivityReport({ employeeId, today, tz }: { employeeId: 
           <Card>
             <CardHeader title="Détail des journées" subtitle={`${data.rows.length} journée${data.rows.length > 1 ? "s" : ""} enregistrée${data.rows.length > 1 ? "s" : ""}`} />
             {data.rows.length === 0 ? <EmptyState icon={<FileText />} title="Aucune journée enregistrée">Les présences et les heures apparaîtront ici après les pointages.</EmptyState> : (
-              <div className="overflow-x-auto"><table className="w-full min-w-[850px]">
+              <div className="activity-report-table-wrap overflow-x-auto"><table className="activity-report-table w-full min-w-[850px]">
+                <colgroup><col className="report-col-date" /><col className="report-col-shift" /><col className="report-col-time" /><col className="report-col-time" /><col className="report-col-status" /><col className="report-col-work" /><col className="report-col-night" /><col className="report-col-late" /></colgroup>
                 <thead><tr>{["Date", "Horaire prévu", "Entrée", "Sortie", "Statut", "Heures travaillées", "Nuit", "Retard"].map((label) => <th key={label} className={th}>{label}</th>)}</tr></thead>
                 <tbody>{data.rows.map((row) => { const [label, tone] = STATUS[row.status] ?? ["—", "neutral" as const]; return (
                   <tr key={row.date}>
