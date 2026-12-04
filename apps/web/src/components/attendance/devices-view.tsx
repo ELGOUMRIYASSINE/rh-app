@@ -138,7 +138,15 @@ function DevicesTab({ data, loading, useServerTime, dedupMinutes, onChange, tz }
   const [busy, setBusy] = useState<string | null>(null);
   const [bridge, setBridge] = useState({ name: "", serialNumber: "", ip: "", port: 4370 });
   const [savingBridge, setSavingBridge] = useState(false);
-  const bridgeValid = /^[A-Za-z0-9_-]{4,40}$/.test(bridge.serialNumber.trim()) && /^(\d{1,3}\.){3}\d{1,3}$/.test(bridge.ip.trim());
+  const snError = bridge.serialNumber.trim() && !/^[A-Za-z0-9_-]{4,40}$/.test(bridge.serialNumber.trim()) ? "4 à 40 caractères : lettres, chiffres, - ou _." : null;
+  const ipOk = /^(\d{1,3}\.){3}\d{1,3}$/.test(bridge.ip.trim()) && bridge.ip.trim().split(".").every((n) => Number(n) <= 255);
+  const ipError = bridge.ip.trim() && !ipOk ? "Adresse IP seule, ex. 192.168.1.10 (le port va dans le champ Port)." : null;
+  const bridgeValid = !!bridge.serialNumber.trim() && !snError && ipOk && bridge.port >= 1 && bridge.port <= 65535;
+  // "192.168.1.201:4370" pasted in the IP field: move the port to its own field.
+  const setBridgeIp = (v: string) => {
+    const m = v.trim().match(/^((?:\d{1,3}\.){3}\d{1,3}):(\d{1,5})$/);
+    setBridge((b) => (m ? { ...b, ip: m[1]!, port: Number(m[2]) } : { ...b, ip: v }));
+  };
 
   async function addBridge() {
     setSavingBridge(true);
@@ -295,12 +303,12 @@ function DevicesTab({ data, loading, useServerTime, dedupMinutes, onChange, tz }
         <CardHeader icon={<Laptop />} title="Pointeuse via un PC de la clinique (pont)" subtitle="Pour les pointeuses qui ne savent pas envoyer leurs pointages sur internet (ex. ZKTeco K14). Un PC de la clinique lit la pointeuse et transmet les pointages à YGHR." />
         <div className="grid gap-3 px-5 pb-5 md:grid-cols-[1.2fr_1fr_1fr_110px]">
           <Field label="Nom" htmlFor="bn"><Input id="bn" value={bridge.name} onChange={(e) => setBridge({ ...bridge, name: e.target.value })} placeholder="ex. Pointeuse entrée" /></Field>
-          <Field label="Numéro de série" required htmlFor="bsn"><Input id="bsn" value={bridge.serialNumber} onChange={(e) => setBridge({ ...bridge, serialNumber: e.target.value })} placeholder="ex. A2MC000000000" className="font-mono" /></Field>
-          <Field label="Adresse IP locale" required htmlFor="bip"><Input id="bip" value={bridge.ip} onChange={(e) => setBridge({ ...bridge, ip: e.target.value })} placeholder="192.168.1.10" className="font-mono" /></Field>
+          <Field label="Numéro de série" required htmlFor="bsn" error={snError}><Input id="bsn" value={bridge.serialNumber} onChange={(e) => setBridge({ ...bridge, serialNumber: e.target.value })} placeholder="ex. A2MC000000000" className="font-mono" /></Field>
+          <Field label="Adresse IP locale" required htmlFor="bip" error={ipError}><Input id="bip" value={bridge.ip} onChange={(e) => setBridgeIp(e.target.value)} placeholder="192.168.1.10" className="font-mono" /></Field>
           <Field label="Port" htmlFor="bpo"><Input id="bpo" type="number" value={bridge.port} onChange={(e) => setBridge({ ...bridge, port: Number(e.target.value) })} className="font-mono" /></Field>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border px-5 py-3">
-          <p className="mr-auto text-xs text-muted">Aucun test de connexion : le serveur YGHR n&apos;est pas sur le réseau de la clinique. Le numéro de série se lit sur la pointeuse (Menu → Infos système).</p>
+          <p className="mr-auto text-xs text-muted">Pas de test de connexion ici : c&apos;est le PC de la clinique qui joindra la pointeuse, pas le serveur YGHR. Elle passera « en ligne » une à deux minutes après l&apos;installation du pont. Le numéro de série se lit sur la pointeuse (Menu → Infos système).</p>
           <Button onClick={addBridge} loading={savingBridge} disabled={!bridgeValid}>Enregistrer et télécharger le pont</Button>
         </div>
       </Card>

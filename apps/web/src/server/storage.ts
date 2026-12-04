@@ -17,12 +17,12 @@ function client() {
   return s3;
 }
 
-const ALLOWED = new Map([["application/pdf", "pdf"], ["image/jpeg", "jpg"], ["image/png", "png"], ["image/webp", "webp"], ["image/heic", "heic"]]);
+const ALLOWED = new Map([["application/pdf", "pdf"], ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"], ["image/jpeg", "jpg"], ["image/png", "png"], ["image/webp", "webp"], ["image/heic", "heic"]]);
 export const MAX_UPLOAD = 8 * 1024 * 1024;
 
 export async function saveUpload(organizationId: string, folder: string, file: File): Promise<{ key: string; url: string; size: number; mimeType: string }> {
   const ext = ALLOWED.get(file.type);
-  if (!ext) throw new Error("Format non accepté : PDF, JPG, PNG ou WEBP.");
+  if (!ext) throw new Error("Format non accepté : XLSX, PDF, JPG, PNG ou WEBP.");
   if (file.size > MAX_UPLOAD) throw new Error("Fichier trop volumineux (8 Mo maximum).");
   const key = `${organizationId}/${folder}/${Date.now()}-${randomBytes(6).toString("hex")}.${ext}`;
   const body = Buffer.from(await file.arrayBuffer());

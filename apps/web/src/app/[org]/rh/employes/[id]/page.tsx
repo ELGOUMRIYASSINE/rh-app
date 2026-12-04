@@ -15,5 +15,5 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   if (locked) return locked;
   const data = await loadProfile(s.org.id, id, s.org.timezone);
   if (!data) notFound();
-  return <EmployeeProfile data={data} base={`/${org}/rh`} tz={s.org.timezone} edit={sp.edit === "1"} initialTab={sp.tab ?? "infos"} canSeeRates canEditRates />;
+  return <EmployeeProfile data={data} base={`/${org}/rh`} tz={s.org.timezone} edit={sp.edit === "1"} initialTab={sp.tab ?? "infos"} canSeeRates canEditRates canViewReports={s.org.features.includes("reports")} />;
 }

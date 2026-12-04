@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Archive, ArrowLeft, Briefcase, Check, CalendarCheck2, CalendarRange, FileText, History, IdCard, Mail, MailPlus, Phone, Save, UserCheck, Wallet, X } from "lucide-react";
+import { Archive, ArrowLeft, Briefcase, Check, CalendarCheck2, CalendarRange, FileText, History, IdCard, Mail, MailPlus, Phone, Save, UserCheck, Wallet, X, Upload } from "lucide-react";
 import { LEAVE_TYPE_LABELS, type LeaveType } from "@yghr/core";
 import { Avatar, Button, buttonVariants, Card, CardHeader, cn, readableText, EmptyState, Field, Input, Select, StatusPill, TabPanel, Tabs, td, th } from "@yghr/ui";
 import { toast } from "sonner";
@@ -10,6 +10,7 @@ import type { ProfileData } from "@/server/profile";
 import { api } from "@/lib/api";
 import { dayLabel, dh, frDate, hm, timeIn } from "@/lib/format";
 import { confirmDialog } from "@/components/confirm";
+import { EmployeeActivityReport } from "@/components/employees/employee-activity-report";
 
 const CONTRACT: Record<string, string> = { CDI: "CDI", CDD: "CDD", INTERIM: "Intérim", STAGE: "Stage" };
 export const ATT_STATUS: Record<string, [string, "success" | "warning" | "danger" | "neutral" | "info" | "brand"]> = {
@@ -18,7 +19,7 @@ export const ATT_STATUS: Record<string, [string, "success" | "warning" | "danger
 export const LEAVE_STATUS: Record<string, [string, "warning" | "success" | "danger" | "neutral"]> = { PENDING: ["En attente", "warning"], APPROVED: ["Approuvé", "success"], REJECTED: ["Refusé", "danger"], CANCELLED: ["Annulé", "neutral"] };
 const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 
-export function EmployeeProfile({ data, base, tz, edit, initialTab, canSeeRates, canEditRates }: { data: ProfileData; base: string; tz: string; edit?: boolean; initialTab: string; canSeeRates: boolean; canEditRates: boolean }) {
+export function EmployeeProfile({ data, base, tz, edit, initialTab, canSeeRates, canEditRates, canViewReports }: { data: ProfileData; base: string; tz: string; edit?: boolean; initialTab: string; canSeeRates: boolean; canEditRates: boolean; canViewReports: boolean }) {
   const router = useRouter();
   const e = data.employee;
   const name = `${e.firstName} ${e.lastName}`;
@@ -26,6 +27,7 @@ export function EmployeeProfile({ data, base, tz, edit, initialTab, canSeeRates,
   const [editing, setEditing] = useState(!!edit);
   const [form, setForm] = useState({ ...e, email: e.email.endsWith(".invalid") ? "" : e.email });
   const [saving, setSaving] = useState(false);
+  const [uploadingReport, setUploadingReport] = useState(false);
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   async function save() {
@@ -109,6 +111,7 @@ export function EmployeeProfile({ data, base, tz, edit, initialTab, canSeeRates,
         { value: "presences", label: "Présences", icon: <UserCheck /> },
         { value: "conges", label: "Congés & soldes", icon: <CalendarCheck2 /> },
         { value: "documents", label: "Documents", icon: <FileText /> },
+        ...(canViewReports ? [{ value: "activity-report", label: "Rapport d'activité", icon: <FileText /> }] : []),
         { value: "historique", label: "Historique", icon: <History /> },
       ]}>
         <div className="mt-5">
@@ -253,6 +256,15 @@ export function EmployeeProfile({ data, base, tz, edit, initialTab, canSeeRates,
           </TabPanel>
           <TabPanel value="documents">
             <Card>
+              <CardHeader title="Documents" actions={canViewReports && <label className={cn("inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border border-border px-3 text-[13px] font-medium hover:bg-surface-2", uploadingReport && "opacity-50")}>
+                <Upload className="size-4" /> {uploadingReport ? "Import en cours…" : "Importer un rapport Excel"}
+                <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" disabled={uploadingReport} onChange={async (ev) => {
+                  const file = ev.currentTarget.files?.[0]; ev.currentTarget.value = ""; if (!file) return;
+                  const form = new FormData(); form.set("file", file); setUploadingReport(true);
+                  try { await api(`/api/reports/import/${e.id}`, { form }); toast.success("Rapport ajouté au dossier du salarié."); router.refresh(); }
+                  finally { setUploadingReport(false); }
+                }} />
+              </label>} />
               {data.documents.length === 0 && data.payslips.length === 0 ? <EmptyState icon={<FileText />} title="Aucun document">Les bulletins de paie et documents RH du salarié apparaîtront ici.</EmptyState> : (
                 <ul className="divide-y divide-border">
                   {data.payslips.map((p) => (
@@ -266,12 +278,14 @@ export function EmployeeProfile({ data, base, tz, edit, initialTab, canSeeRates,
                     <li key={d.id} className="flex items-center gap-3 px-5 py-3">
                       <FileText className="size-5 text-muted" strokeWidth={1.75} />
                       <div className="flex-1"><div className="text-sm">{d.title}</div><div className="text-xs text-muted">{d.category} · {frDate(d.createdAt)}</div></div>
+                      <a className={buttonVariants({ size: "sm", variant: "secondary" })} href={d.fileUrl} target="_blank" rel="noreferrer">Ouvrir</a>
                     </li>
                   ))}
                 </ul>
               )}
             </Card>
           </TabPanel>
+          {canViewReports && <TabPanel value="activity-report"><EmployeeActivityReport employeeId={e.id} today={data.today} tz={tz} /></TabPanel>}
           <TabPanel value="historique">
             <Card>
               <ul className="divide-y divide-border">

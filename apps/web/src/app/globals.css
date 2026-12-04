@@ -177,6 +177,10 @@
 @media print {
   .no-print { display: none !important; }
   body { background: white; }
+  body:has(#employee-activity-report) * { visibility: hidden; }
+  body:has(#employee-activity-report) #employee-activity-report,
+  body:has(#employee-activity-report) #employee-activity-report * { visibility: visible; }
+  body:has(#employee-activity-report) #employee-activity-report { position: absolute; inset: 0; width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

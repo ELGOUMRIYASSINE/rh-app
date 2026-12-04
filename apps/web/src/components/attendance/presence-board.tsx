@@ -11,7 +11,7 @@ import { hm, timeIn } from "@/lib/format";
 import { useRealtime, useRealtimeEvent } from "@/components/shell/realtime";
 
 const STATUS: Record<string, [string, "success" | "warning" | "danger" | "info" | "neutral"]> = {
-  PRESENT: ["Présent", "success"], LATE: ["En retard", "warning"], ABSENT: ["Absent", "danger"], DONE: ["Parti", "neutral"], LEAVE: ["En congé", "info"], OFF: ["Repos", "neutral"],
+  PRESENT: ["Présent", "success"], LATE: ["En retard", "warning"], ABSENT: ["Absent", "danger"], DONE: ["Sortie", "neutral"], LEAVE: ["En congé", "info"], OFF: ["Repos", "neutral"],
 };
 
 function LiveTimer({ since, base }: { since: string | null; base: number }) {
@@ -31,6 +31,7 @@ export function PresenceBoard({ today, tz, gestionHref }: { today: string; tz: s
   const [q, setQ] = useState("");
   const [seg, setSeg] = useState<"all" | "employees" | "leads">("all");
   const [tile, setTile] = useState<"all" | "present" | "absent">("all");
+  const [planningMode, setPlanningMode] = useState(false);
   const { connected } = useRealtime();
   const live = useQuery({
     queryKey: ["live", date],
@@ -41,9 +42,9 @@ export function PresenceBoard({ today, tz, gestionHref }: { today: string; tz: s
   useRealtimeEvent("punch:new", () => live.refetch());
   useRealtimeEvent("attendance:update", () => live.refetch());
   const rows = live.data?.rows ?? [];
-  const relevant = rows.filter((r) => r.planned.length || r.firstIn || r.status === "LEAVE");
+  const relevant = planningMode ? rows.filter((r) => r.planned.length || r.firstIn || r.status === "LEAVE") : rows;
   const present = relevant.filter((r) => r.status === "PRESENT" || r.status === "LATE");
-  const absent = relevant.filter((r) => !(r.status === "PRESENT" || r.status === "LATE") && r.status !== "LEAVE" && r.status !== "OFF");
+  const absent = relevant.filter((r) => !(r.status === "PRESENT" || r.status === "LATE") && r.status !== "LEAVE" && (!planningMode || r.status !== "OFF"));
   const list = useMemo(() => {
     let l = tile === "present" ? present : tile === "absent" ? absent : relevant;
     if (seg === "leads") l = l.filter((r) => r.isLead);
@@ -56,7 +57,7 @@ export function PresenceBoard({ today, tz, gestionHref }: { today: string; tz: s
 
   return (
     <div>
-      <PageHeader title="Présences" subtitle="Qui est présent en ce moment" actions={gestionHref && <Link href={gestionHref} className={buttonVariants({ variant: "secondary" })}><ClipboardCheck /> Corriger les pointages</Link>} />
+      <PageHeader title="Présences" subtitle="Qui est présent en ce moment" actions={<div className="flex flex-wrap gap-2"><Button variant={planningMode ? "primary" : "secondary"} onClick={() => { setPlanningMode((v) => !v); setTile("all"); }}>{planningMode ? "Suivi planning activé" : "Activer le suivi selon le planning"}</Button>{gestionHref && <Link href={gestionHref} className={buttonVariants({ variant: "secondary" })}><ClipboardCheck /> Corriger les pointages</Link>}</div>} />
       <Card className="mb-4 flex flex-wrap items-center gap-2 p-3">
         <Button size="icon" variant="ghost" onClick={() => setDate(addDays(date, -1))} aria-label="Jour précédent"><ChevronLeft /></Button>
         <div className="relative">
@@ -99,7 +100,7 @@ export function PresenceBoard({ today, tz, gestionHref }: { today: string; tz: s
                     <tr key={r.employeeId} className="hover:bg-surface-2/50">
                       <td className={td}><div className="flex items-center gap-3"><Avatar name={`${r.firstName} ${r.lastName}`} size={32} /><span className="font-medium">{r.firstName} {r.lastName}</span></div></td>
                       <td className={cn(td, "text-[13px]")}>{r.position ?? ""}<div className="text-xs text-muted">{r.serviceName}</div></td>
-                      <td className={td}><StatusPill tone={t} dot>{l}</StatusPill>{r.lateMinutes > 0 && <div className="mt-1 text-xs text-[#9a6a00] dark:text-warning">+{r.lateMinutes} min</div>}</td>
+                      <td className={td}><StatusPill tone={planningMode ? t : r.status === "PRESENT" || r.status === "LATE" ? "success" : r.status === "DONE" ? "neutral" : r.status === "LEAVE" ? "info" : "danger"} dot>{planningMode ? l : r.status === "PRESENT" || r.status === "LATE" ? "Entrée" : r.status === "DONE" ? "Sortie" : r.status === "LEAVE" ? "En congé" : "Absent"}</StatusPill>{planningMode && r.lateMinutes > 0 && <div className="mt-1 text-xs text-[#9a6a00] dark:text-warning">+{r.lateMinutes} min</div>}</td>
                       <td className={cn(td, "font-mono text-xs")}>{r.planned.map((p) => <div key={p.code + p.start}><span className="mr-1 inline-block size-2 rounded-full" style={{ background: p.color }} />{p.start}–{p.end}</div>)}{!r.planned.length && <span className="text-muted">Non planifié</span>}</td>
                       <td className={cn(td, "font-mono tabular")}>{timeIn(r.firstIn, tz)}</td>
                       <td className={cn(td, "font-mono tabular")}>{timeIn(r.lastPunch, tz)}</td>
@@ -111,7 +112,7 @@ export function PresenceBoard({ today, tz, gestionHref }: { today: string; tz: s
             </table>
           </div>
         )}
-        <p className="border-t border-border px-4 py-3 text-xs leading-relaxed text-muted">Présent = entré et pas encore sorti (le statut passe en absent dès que la sortie est pointée). Actualisation automatique toutes les 10 secondes.</p>
+        <p className="border-t border-border px-4 py-3 text-xs leading-relaxed text-muted">{planningMode ? "Le suivi selon le planning affiche les salariés planifiés, présents ou absents." : "Les salariés sans pointage sont indiqués comme absents. Une sortie est affichée après le deuxième pointage."} Actualisation automatique toutes les 10 secondes.</p>
       </Card>
     </div>
   );

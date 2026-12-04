@@ -14,5 +14,5 @@ export default async function ChefEmployeePage({ params }: { params: Promise<{ o
   if (!data) notFound();
   const canSee = canDo(s, "rates.view", id);
   if (!canSee) Object.assign(data.employee, { hourlyRate: null, netHourlyRate: null, monthlyBase: null });
-  return <EmployeeProfile data={data} base={`/${org}/chef`} tz={s.org.timezone} initialTab="infos" canSeeRates={canSee} canEditRates={canDo(s, "rates.edit", id)} />;
+  return <EmployeeProfile data={data} base={`/${org}/chef`} tz={s.org.timezone} initialTab="infos" canSeeRates={canSee} canEditRates={canDo(s, "rates.edit", id)} canViewReports={s.org.features.includes("reports") && canDo(s, "reports.view", id)} />;
 }
