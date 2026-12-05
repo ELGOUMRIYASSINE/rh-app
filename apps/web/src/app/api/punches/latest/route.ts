@@ -10,8 +10,10 @@ const dayStart = (d: string, tz: string) => {
 };
 
 /**
- * Clock-ins of one day (default: today), newest first, each labelled Entrée / Sortie:
- * the clock's own key when it sent one, otherwise alternating per person in time order.
+ * Clock-ins of one day (default: today), newest first. Match the presence board's
+ * pairing rule: alternate Entrée / Sortie for each person in chronological order.
+ * Some clocks report every fingerprint scan as an explicit IN, so their direction
+ * flag cannot be trusted for determining whether the employee has left.
  */
 export const GET = route({ feature: "devices", rhOnly: true, query: z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), dir: z.enum(["all", "in", "out"]).optional() }) }, async ({ s, query }) => {
   const tz = s.org.timezone;
@@ -28,7 +30,7 @@ export const GET = route({ feature: "devices", rhOnly: true, query: z.object({ d
     const who = p.employeeId ?? `pin:${p.deviceUserId}`;
     const n = count.get(who) ?? 0;
     count.set(who, n + 1);
-    const dir = (p.direction as "IN" | "OUT" | null) ?? (n % 2 === 0 ? "IN" : "OUT");
+    const dir = n % 2 === 0 ? "IN" : "OUT";
     return {
       id: p.id, at: p.timestamp.toISOString(), receivedAt: p.receivedAt.toISOString(), deviceTime: p.deviceTime?.toISOString() ?? null,
       employee: p.employee ? `${p.employee.firstName} ${p.employee.lastName}` : null, employeeId: p.employeeId, deviceUserId: p.deviceUserId,
