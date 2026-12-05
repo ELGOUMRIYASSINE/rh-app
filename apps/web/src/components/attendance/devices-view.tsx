@@ -76,7 +76,7 @@ export function DevicesView({ tz, initialTab, useServerTime: initialServerTime, 
                               )}
                             </td>
                             <td className={cn(td, "text-[13px]")}>{p.device ?? (p.source === "CORRECTION" ? "Correction RH" : p.source === "TABLET" ? "Tablette" : "")}</td>
-                            <td className={td}><StatusPill tone={p.direction === "IN" ? "success" : "neutral"}>{p.direction === "IN" ? <LogIn className="size-3" /> : <LogOut className="size-3" />} {p.state ?? (p.direction === "IN" ? "Entrée" : "Sortie")}</StatusPill></td>
+                            <td className={td}><StatusPill tone={p.direction === "IN" ? "success" : "neutral"}>{p.direction === "IN" ? <LogIn className="size-3" /> : <LogOut className="size-3" />} {p.direction === "IN" ? "Entrée" : "Sortie"}</StatusPill></td>
                             <td className={cn(td, "text-[13px] text-muted")}>{p.verifyMode ?? ""}</td>
                           </tr>
                         );
